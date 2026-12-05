@@ -1,8 +1,4 @@
 
-=======
-# Unarchived for the forseeable future
->>>>>>> bf760c4 (update)
-
 # craft-launcher-flake
 
 NixOS flake that installs [ArtCraft Launcher](https://github.com/storytold/craft-launcher)
