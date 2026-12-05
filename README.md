@@ -1,47 +1,44 @@
+
 # craft-launcher-flake
 
-A Nix flake that installs [ArtCraft Launcher](https://github.com/storytold/craft-launcher),
-the entry point to the Craft App Suite (PhotoCraft, FilmCraft, WordCraft, and
-future apps), as a regular Nix package on NixOS and Home Manager.
+NixOS flake that installs [ArtCraft Launcher](https://github.com/storytold/craft-launcher)
+declaratively — from the official prebuilt `.tar.gz` releases, with all
+runtime dependencies pinned in the store.
 
-The launcher is taken from the official prebuilt `.tar.gz` releases, so every
-runtime dependency it needs is declared by the flake and supplied from the Nix
-store. Available for `x86_64-linux` and `aarch64-linux`.
+## Features
 
-## Contents
+Installs the official prebuilt `.tar.gz` release with verified SHA256 hashes
+for `x86_64-linux` and `aarch64-linux`. Every runtime dependency is declared
+and supplied by the package (glibc/libgcc via `autoPatchelfHook`; the wgpu
+renderer's `mesa`/`vulkan-loader` and winit's `wayland`/`libx11`/`libxcursor`/
+`libxi`/`libxrandr`/`libxkbcommon` via rpath and wrapper), plus
+`appimage-run` for the AppImages the Craft apps ship as. Includes a proper
+desktop entry and icon set.
 
-- [Why the launcher and not individual apps](#why-the-launcher-and-not-individual-apps)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Updating](#updating)
-- [Repository layout](#repository-layout)
-- [Acknowledgements](#acknowledgements)
+## Why the launcher and not individual apps?
 
-## Why the launcher and not individual apps
+The Craft App Suite (PhotoCraft, FilmCraft, WordCraft, ...) is **rapidly
+evolving** — versions move fast and packaging each app individually in Nix
+would be a constant chase.
 
-The Craft App Suite moves fast, and packaging each app separately in Nix would
-be a constant chase. This flake makes the launcher the single declarative entry
-point instead:
+This flake makes the *launcher* the single declarative entry point:
 
-- **One input, whole suite.** Adding the flake once lets you browse, install,
-  and update every current and future Craft app through the launcher, without
-  adding a package for each new release.
-- **Pinned and auditable.** The launcher rarely changes, so the flake input can
-  stay locked to a commit and hash. What lands on your system is exactly what
-  you reviewed, and nothing updates behind your back.
+- **One input, whole suite** — a single flake input gives you the ability to
+  view, install, and update all new Craft Apps instead of adding a single package
+  whenever a new app is released, and when an update is released you can instantly
+  update from the launcher.
+- **Commit-pinning for security** — launcher does not have to be constantly
+- updated, so flake inputs can lock to a commit and hash, and what lands 
+  in your system is exactly what you reviewed. Nothing updates
+  behind your back.
 
-One caveat is worth stating plainly: the launcher downloads the individual apps
-as AppImages into your user directory. Those apps are not managed by Nix, and
-they cannot currently be configured or installed declaratively from your system
-configuration. This may change in the future.
+## The apps are not declarative?
+The launcher pulls the appimages of the applications and puts them in your $USER folder, some people may not like this approach.
+As of right now, individual apps can not be configured or declaratively installed from your configuration, this is subject to change.
 
-## Installation
-
-All three options below install the same package. Choose one.
+## Usage
 
 ### Option A: overlay
-
-Add the flake input:
 
 ```nix
 # flake.nix
@@ -58,8 +55,6 @@ outputs = { self, nixpkgs, craftlauncher, ... }: {
 };
 ```
 
-Then apply the overlay and install the package:
-
 ```nix
 # configuration.nix
 { inputs, ... }: {
@@ -68,21 +63,22 @@ Then apply the overlay and install the package:
 }
 ```
 
-### Option B: NixOS module
+### Option B: module
 
 ```nix
-# in the host's modules list
-inputs.craftlauncher.nixosModules.default
+# in nixosSystem modules:
+craftlauncher.nixosModules.default
 ({ ... }: { programs.artcraft-launcher.enable = true; })
 ```
 
-> **Note:** NixOS modules (`nixosModules.default`) belong in the host's
-> `modules` or `imports` list, while overlays (`overlays.default`) belong in
-> `nixpkgs.overlays`. Mixing them up results in "infinite recursion" errors.
+> **Note:** NixOS *modules* (`nixosModules.default`) go in the host's
+> `modules` list (or in `imports`); *overlays* (`overlays.default`) go in
+> `nixpkgs.overlays`. Mixing them up causes "infinite recursion" errors.
 
-### Option C: Home Manager module
+### Option C: Home Manager
 
-For a per-user install that leaves the system configuration untouched:
+For per-user installation without touching the system config, enable the
+Home Manager module (same `programs.artcraft-launcher` options):
 
 ```nix
 # flake.nix
@@ -96,12 +92,12 @@ outputs = { self, nixpkgs, ... } @ inputs: {
     modules = [
       home-manager.nixosModules.home-manager
       {
-        home-manager.users.youruser.imports = [
+        home-manager.users.Your User.imports = [
           inputs.craftlauncher.homeManagerModules.default
           {
             # Put this wherever you install user apps
             programs.artcraft-launcher.enable = true;
-          }
+           }
         ];
       }
     ];
@@ -109,33 +105,27 @@ outputs = { self, nixpkgs, ... } @ inputs: {
 };
 ```
 
-The Home Manager module adds the launcher and `appimage-run` to
-`home.packages` for that user only. Desktop entries and icons from the user
-profile are picked up by the desktop environment automatically.
+The module adds the launcher and `appimage-run` to `home.packages` for that
+user only. Desktop entries and icons from the user profile are picked up by
+the desktop environment automatically.
 
-### Rebuild
+Then:
 
 ```sh
 sudo nixos-rebuild switch --flake .#myhost
 ```
 
-## Usage
+The launcher appears in your app menu as **ArtCraft Launcher** with its icon
+and description, and is runnable as `artcraft-launcher`. `appimage-run` is
+installed system-wide as well with Option B (required to run the Craft
+apps), and per-user with Option C.
 
-After rebuilding, launch the app from your application menu as **ArtCraft
-Launcher**, or run it from a terminal:
+With the overlay approach (Option A), the wrapper inside the
+`artcraft-launcher` package supplies `appimage-run` automatically; add
+`pkgs.appimage-run` to `systemPackages` yourself if other tooling should see
+it on the system PATH.
 
-```sh
-artcraft-launcher
-```
-
-`appimage-run` is required to run the Craft apps the launcher installs. The
-NixOS module (Option B) installs it system-wide, the Home Manager module
-(Option C) installs it per-user, and the package itself puts it on the
-launcher's `PATH` through a wrapper. With the overlay (Option A), add
-`pkgs.appimage-run` to `environment.systemPackages` yourself if other tooling
-should see it on the system `PATH`.
-
-### Try it without installing
+## Try without installing
 
 ```sh
 nix run github:Atlas-BES/craft-launcher-flake
@@ -143,37 +133,17 @@ nix run github:Atlas-BES/craft-launcher-flake
 
 ## Updating
 
-The version and per-system hashes live in [`sources.nix`](sources.nix). Updates
-are handled in two ways:
+1. Bump `version` and `tag` in [`sources.nix`](sources.nix)
+2. Update the per-system hashes from the release's `SHA256SUMS.txt`:
 
-**Automatically.** The [`Update Version`](.github/workflows/update.yml) workflow
-runs every day, checks the upstream GitHub releases, and opens a commit to
-`sources.nix` with the new version, tag, and hashes when one is available. It
-verifies the build before pushing, and can also be triggered manually from the
-Actions tab.
+   ```sh
+   nix hash convert --to base64 --hash-algo sha256 <hex-digest>
+   ```
 
-**Manually.** Bump `version` and `tag` in `sources.nix`, refresh the hashes, and
-verify:
-
-```sh
-nix build
-nix flake check
-```
-
-## Repository layout
-
-| Path | Purpose |
-| --- | --- |
-| `flake.nix` | Flake outputs: packages, overlays, NixOS and Home Manager modules |
-| `sources.nix` | Release metadata: version, tag, URLs, and per-system hashes |
-| `packages/artcraft-launcher.nix` | The package derivation |
-| `modules/artcraft-launcher.nix` | NixOS module (`programs.artcraft-launcher`) |
-| `modules/home-manager.nix` | Home Manager module (same options) |
-| `overlays/default.nix` | Overlay exposing `pkgs.artcraft-launcher` |
-| `.github/workflows/update.yml` | Daily automated version updates |
+3. `nix build && nix flake check`, commit and push
 
 ## Acknowledgements
 
 - [ArtCraft Launcher](https://github.com/storytold/craft-launcher) by
-  [Learning Machines LLC / storytold](https://github.com/storytold), licensed
-  under MIT OR Apache-2.0 (see the launcher's bundled licenses)
+  [Learning Machines LLC / storytold](https://github.com/storytold) —
+  MIT OR Apache-2.0 (see the launcher's bundled licenses)
