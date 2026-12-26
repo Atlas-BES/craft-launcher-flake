@@ -8,12 +8,12 @@
 # SHA256SUMS.txt:
 #   nix hash convert --to base64 --hash-algo sha256 <hex-digest>
 {
-  version = "0.21.2";
-  tag = "v0.21.2";
+  version = "0.21.3";
+  tag = "v0.21.3";
 
   perSystem = {
-    x86_64-linux.hash = "sha256-x+XG7nJf7ybHrOgDwJgVc6G+NWY9aGzQI/o1kdl2ovk=";
-    aarch64-linux.hash = "sha256-+Fvgy/AwpnRSqd6QI6BjRAxXzLyNDAB2Y/gI70jD59E=";
+    x86_64-linux.hash = "sha256-26LcQ5uVQQUBgy2sEneiLxaUwzPYCpdSieV1C+Il3sk=";
+    aarch64-linux.hash = "sha256-cJe2pb/g4LoG6rc02Lkk0/snW9ev0NMF7EX+2Jm3zu4=";
   };
 
   # URL template; `arch` is the tarball arch ("x86_64", "aarch64"), i.e. the
